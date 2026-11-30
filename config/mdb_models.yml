@@ -353,6 +353,18 @@ PSDC:
   latest_version: 1.0.0
   latest_prerelease_commit: bfa8cadfc32057c611deb9b7a16f8c411cd354c8
   latest_prerelease_version: 2.0.0
+SDM:
+  repository: CBIIT/crdc-submission-model
+  mdf_directory: model-desc
+  mdf_files:
+  - crdc-submission-model.yml
+  - crdc-submission-model-properties.yml
+  - crdc-submission-model-terms.yml
+  in_data_hub: true
+  versions: []
+  latest_version: null
+  latest_prerelease_commit: 022c834accd31bdaf705716c64f6d6332e012c2a
+  latest_prerelease_version: 0.0.3
 TEST:
   repository: CBIIT/ctos-test-model
   prerelease_repository: CBIIT/ctos-test-model
