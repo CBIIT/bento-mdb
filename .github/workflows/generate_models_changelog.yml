@@ -278,6 +278,7 @@ jobs:
             data/output/model_changelogs/${{ matrix.model }}/${{ matrix.model }}_changelog_${{ matrix.version }}.xml
             data/output/model_cde_pvs/${{ matrix.model }}/${{ matrix.model }}_${{ matrix.version }}_cdes.yml
             data/output/model_changelogs/${{ matrix.model }}/${{ matrix.model }}_${{ matrix.version }}_cde_changelog.xml
+            data/output/model_changelogs/${{ matrix.model }}/${{ matrix.model }}_changelog_${{ matrix.version }}_cadsr_warnings.json
           retention-days: 1
 
       - name: Report Status
@@ -355,6 +356,30 @@ jobs:
 
           echo "changelog_files=$(echo $S3_KEYS | jq -c .)" >> $GITHUB_OUTPUT
           echo "Uploaded S3 keys: $(echo $S3_KEYS | jq .)"
+
+          while IFS= read -r file; do
+            S3_KEY=$(echo "$file" | sed 's|^changelog-[^/]*/||')
+            echo "Uploading caDSR warning report: $S3_KEY"
+
+            if aws s3 cp \
+              "$file" \
+              "s3://${S3_BUCKET}/${S3_KEY}" \
+              --content-type application/json; then
+              echo "Uploaded caDSR warning report: $S3_KEY"
+            else
+              echo "ERROR: Failed to upload warning report: $S3_KEY"
+              HAS_FAILURE=true
+            fi
+          done < <(
+            find changelog-*/model_changelogs \
+              -name "*_cadsr_warnings.json" \
+              2>/dev/null
+          )
+
+          if [ "$HAS_FAILURE" = true ]; then
+            echo "One or more uploads failed."
+            exit 1
+          fi
 
       - name: Commit S3 upload log to git
         env:
