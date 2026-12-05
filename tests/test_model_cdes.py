@@ -10,6 +10,7 @@ from bento_mdf.mdf import MDFReader
 from bento_mdb.datatypes import ModelSpec
 from bento_mdb.model_cdes import (
     compare_model_specs_to_mdb,
+    find_outdated_cadsr_names,
     get_yaml_files_from_spec,
     load_model_specs_from_yaml,
     make_model_cde_spec,
@@ -189,6 +190,7 @@ class TestModelCDESpec:
         """Test making model CDE spec."""
         actual = make_model_cde_spec(self.model)
         assert_equal(actual, TEST_MAKE_MODEL_CDE_SPEC_BASE)
+
 
     def test_add_ncit_synonyms_to_model_cde_spec(self) -> None:
         """Test adding NCIt synonyms to model CDE spec."""
@@ -420,6 +422,85 @@ OBIB:
 
     def test_load_model_cde_spec(self) -> None:
         """Test loading model CDE spec."""
+
+
+def test_find_outdated_cadsr_names_deduplicates_api_checks(
+    monkeypatch,
+) -> None:
+    annotations = [
+        {
+            "entity": {"key": "first"},
+            "annotation": {
+                "attrs": {
+                    "origin_name": "caDSR",
+                    "origin_id": "123",
+                    "origin_version": "1",
+                    "value": "Old Name",
+                },
+            },
+        },
+        {
+            "entity": {"key": "second"},
+            "annotation": {
+                "attrs": {
+                    "origin_name": "CADSR",
+                    "origin_id": "123",
+                    "origin_version": "1",
+                    "value": "Current Name",
+                },
+            },
+        },
+        {
+            "entity": {"key": "incomplete"},
+            "annotation": {
+                "attrs": {
+                    "origin_name": "caDSR",
+                    "origin_id": "456",
+                    "origin_version": None,
+                    "value": "Unversioned",
+                },
+            },
+        },
+        {
+            "entity": {"key": "custom"},
+            "annotation": {
+                "attrs": {
+                    "origin_name": "CTDC",
+                    "origin_id": "789",
+                    "origin_version": "1",
+                    "value": "Custom Name",
+                },
+            },
+        },
+    ]
+    monkeypatch.setattr(
+        "bento_mdb.model_cdes.make_model_cde_spec",
+        lambda _model: {"annotations": annotations},
+    )
+
+    class FakeCADSRClient:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, str]] = []
+
+        def fetch_cde_details(self, cde_id, version, _logger):
+            self.calls.append((cde_id, version))
+            return {"CDEFullName": "Current Name"}
+
+    client = FakeCADSRClient()
+    warnings = find_outdated_cadsr_names(object(), client)  # type: ignore[arg-type]
+
+    assert client.calls == [("123", "1")]
+    assert warnings == [
+        {
+            "origin_name": "caDSR",
+            "origin_id": "123",
+            "origin_version": "1",
+            "authoritative_value": "Current Name",
+            "stale_usages": [
+                {"model_value": "Old Name", "entity": "first"},
+            ],
+        },
+    ]
 
 
 class TestCompareModelSpec:

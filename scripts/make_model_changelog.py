@@ -7,12 +7,15 @@ This contains the necessary cypher statements to add the model to an MDB.
 
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 
 import click
 from bento_mdf.mdf import MDF
 
+from bento_mdb.clients import CADSRClient
+from bento_mdb.model_cdes import find_outdated_cadsr_names
 from bento_mdb.model_cypher import ModelToChangelogConverter
 
 logger = logging.getLogger(__name__)
@@ -99,6 +102,12 @@ def main(  # noqa: PLR0913
         raise RuntimeError(msg)
     logger.info("Model MDF loaded successfully")
 
+    cadsr_warnings = find_outdated_cadsr_names(
+        mdf.model,
+        CADSRClient(),
+        logger,
+    )
+
     converter = ModelToChangelogConverter(
         model=mdf.model,
         add_rollback=add_rollback,
@@ -115,8 +124,23 @@ def main(  # noqa: PLR0913
         output_dir = Path().cwd() / f"data/output/model_changelogs/{model_handle}"
         output_file_path = output_dir / f"{model_handle}_changelog_{model_version}.xml"
 
-    changelog.save_to_file(str(Path(output_file_path)), encoding="UTF-8")
+    output_path = Path(output_file_path)
+    changelog.save_to_file(str(output_path), encoding="UTF-8")
     logger.info("Changelog saved at: {output_file_path}")
+
+    if cadsr_warnings:
+        warning_path = output_path.with_name(
+            f"{output_path.stem}_cadsr_warnings.json",
+        )
+        warning_path.write_text(
+            json.dumps(cadsr_warnings, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        logger.warning(
+            "Saved %s caDSR name warning(s) to %s",
+            len(cadsr_warnings),
+            warning_path,
+        )
 
 
 if __name__ == "__main__":

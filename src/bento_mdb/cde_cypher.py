@@ -287,13 +287,22 @@ def convert_annotation_to_changesets(
             cde_full_name,
         )
 
+        warning_prefix = cypher_string_literal(
+            "Multiple caDSR term nodes renamed: "
+            f"origin_id={cde_id}, origin_version={target_ver}, nanoids=",
+        )
+
         update_term_stmt = (
             "MATCH (t:term {"
             f"origin_id: {cde_id_literal}, "
             f"origin_version: {cde_version_literal}"
             "}) "
-            "WHERE toLower(t.origin_name) CONTAINS 'cadsr' "
-            f"SET t.value = {escaped_name}"
+            "WHERE toLower(t.origin_name) = 'cadsr' "
+            f"SET t.value = {escaped_name} "
+            "WITH collect(t.nanoid) AS renamed_nanoids "
+            "RETURN CASE WHEN size(renamed_nanoids) > 1 THEN "
+            f"{warning_prefix} + toString(renamed_nanoids) "
+            "ELSE null END AS warning"
         )
         statements.append(update_term_stmt)  # type: ignore
 
@@ -317,7 +326,12 @@ def convert_annotation_to_changesets(
         pv_alternates = cast("list[dict[str, str]]", pv_copy.pop("alternates", []))
         pv_term = Term(pv_copy)
         pv_term._commit = _commit  # noqa: SLF001
-        statements.append(create_entity_cypher_stmt(pv_term)[0])
+        statements.append(
+            create_entity_cypher_stmt(
+                pv_term,
+                refresh_authoritative_value=True,
+            )[0],
+        )
         statements.append(
             create_relationship_cypher_stmt(cde_vs, "has_term", pv_term)[0],
         )

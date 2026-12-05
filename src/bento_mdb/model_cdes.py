@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import requests
 import yaml
 
 if TYPE_CHECKING:
@@ -185,6 +187,74 @@ def make_model_cde_spec(model: Model) -> ModelCDESpec:
                     },
                 )
     return cde_spec
+
+
+def find_outdated_cadsr_names(
+    model: Model,
+    cadsr_client: CADSRClient,
+    run_logger: logging.Logger = logger,
+) -> list[dict[str, object]]:
+    """Return and log model CDE names that differ from authoritative caDSR."""
+    references: dict[tuple[str, str], list[dict[str, object]]] = defaultdict(list)
+
+    for item in make_model_cde_spec(model)["annotations"]:
+        attrs = item["annotation"]["attrs"]
+        origin_name = str(attrs.get("origin_name") or "")
+        origin_id = str(attrs.get("origin_id") or "")
+        origin_version = str(attrs.get("origin_version") or "")
+
+        if origin_name.casefold() != "cadsr" or not all(
+            (origin_id, origin_version),
+        ):
+            continue
+
+        references[(origin_id, origin_version)].append(
+            {
+                "model_value": str(attrs.get("value") or ""),
+                "entity": item["entity"]["key"],
+            },
+        )
+
+    warnings = []
+    for (origin_id, origin_version), usages in sorted(references.items()):
+        try:
+            details = cadsr_client.fetch_cde_details(
+                origin_id,
+                origin_version,
+                run_logger,
+            )
+        except requests.RequestException as exc:
+            run_logger.warning(
+                "Unable to validate caDSR CDE %s version %s: %s",
+                origin_id,
+                origin_version,
+                exc,
+            )
+            continue
+
+        authoritative_value = str(details.get("CDEFullName") or "")
+        stale_usages = [
+            usage
+            for usage in usages
+            if usage["model_value"] != authoritative_value
+        ]
+        if not authoritative_value or not stale_usages:
+            continue
+
+        warning = {
+            "origin_name": "caDSR",
+            "origin_id": origin_id,
+            "origin_version": origin_version,
+            "authoritative_value": authoritative_value,
+            "stale_usages": stale_usages,
+        }
+        warnings.append(warning)
+        run_logger.warning(
+            "Outdated caDSR CDE name in model: %s",
+            warning,
+        )
+
+    return warnings
 
 
 def dump_to_yaml(py_object: object, yaml_file: Path) -> None:
