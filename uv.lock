@@ -183,8 +183,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bento-mdf", specifier = ">=0.13.4" },
-    { name = "bento-meta", specifier = ">=0.3.2" },
+    { name = "bento-mdf", specifier = ">=0.13.6" },
+    { name = "bento-meta", specifier = ">=0.3.4" },
     { name = "boto3", specifier = ">=1.38.36" },
     { name = "click", specifier = ">=8.1.8" },
     { name = "docker", marker = "extra == 'dev'", specifier = ">=7.1.0" },
@@ -211,7 +211,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "bento-mdf"
-version = "0.13.4"
+version = "0.13.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-types" },
@@ -231,14 +231,14 @@ dependencies = [
     { name = "tqdm" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c3/37/b381f0df1fc1f9474747975c2ceb5e4fd94c6d361c7f26c186ed508b799d/bento_mdf-0.13.4.tar.gz", hash = "sha256:e4e8eadcfdf88ff2b058694bac39e44effe0f221a881765b517ebf46851cf061", size = 32626, upload-time = "2026-08-25T20:06:04.798Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/39/49/c017c060a4784ab305f4fb47a06a9b099f6859f6fc14471afa9c843de157/bento_mdf-0.13.6.tar.gz", hash = "sha256:0a7e6c37b1afcee5ad7487d73bb9c109e1ec0374e011d6b7ec7e9ba74503aafd", size = 32857, upload-time = "2026-10-16T19:15:46.955Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9e/01/3f4a0a0fbf7525d73b9ddf091799ce08d8593e888c26aaa6e965ac63ead3/bento_mdf-0.13.4-py3-none-any.whl", hash = "sha256:8ffaa02a41fbd5340821b84a7873e2ca9a8fdde3e10dc2a057534a3f7fb88f29", size = 38195, upload-time = "2026-08-25T20:06:03.655Z" },
+    { url = "https://files.pythonhosted.org/packages/39/4a/77e0de36b0936adbfd4b1c812757c28d0df182d6283fa05705c6e32ff2a2/bento_mdf-0.13.6-py3-none-any.whl", hash = "sha256:f6b392d162c80cb5f5736194c495bfc4138cf1311d2f313e282cafd5cd8d0d96", size = 38478, upload-time = "2026-10-16T19:15:45.626Z" },
 ]
 
 [[package]]
 name = "bento-meta"
-version = "0.3.2"
+version = "0.3.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -257,9 +257,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/96/e4/bf751ee813d7b8b948165ada1687e120ab647371fa4a153899580ca8d267/bento_meta-0.3.2.tar.gz", hash = "sha256:dda93f461e11c0f6761d761f846a93c5b7ccca03e24967367b348bf7b6086b61", size = 45374, upload-time = "2026-06-16T21:03:45.462Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/9e/595f44cfc9f12e4fdac4e6386a258c1ef1934ba5a8b716ca45244c800094/bento_meta-0.3.4.tar.gz", hash = "sha256:56fbf037115853ae4ec48c594a558d7bd66df162403feaac71bcfaa3c58c633d", size = 46310, upload-time = "2026-11-23T21:43:23.398Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/99/a4/3f68cb8634be8935ef0e829ecb512d8dd6fd7703e972dfe971f565dee673/bento_meta-0.3.2-py3-none-any.whl", hash = "sha256:053a70d534bf07e0517877995470deab22d9fdc3e5f1850f9391e7fb83d74eb2", size = 52315, upload-time = "2026-06-16T21:03:44.393Z" },
+    { url = "https://files.pythonhosted.org/packages/59/4b/538b734c82f2f0ad2611ccce482c2487850dac31b2244a5fa00a6961620f/bento_meta-0.3.4-py3-none-any.whl", hash = "sha256:5979db046aea62ddd17067176a3bc3d34ef88fac008fe07106aeb79dd96487ba", size = 53394, upload-time = "2026-11-23T21:43:22.389Z" },
 ]
 
 [[package]]
