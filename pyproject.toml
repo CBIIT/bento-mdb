@@ -13,7 +13,7 @@ classifiers = [
 ]
 dependencies = [
     "bento-mdf>=0.13.6",
-    "bento-meta>=0.3.3",
+    "bento-meta>=0.3.4",
     "boto3>=1.38.36",
     "click>=8.1.8",
     "importlib-metadata>=6,<9",
