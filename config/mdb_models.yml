@@ -268,8 +268,8 @@ CTDC:
   - version: 4.8.0
     tag: 4.8.0
   latest_version: 4.8.0
-  latest_prerelease_commit: 067b4434a2ca02abed8bafaa411ac6afa6c049ee
-  latest_prerelease_version: 4.8.0
+  latest_prerelease_commit: a7b567e4d2321482b3dd6e35832aa8c35d2fd1f1
+  latest_prerelease_version: 4.9.0
 GDC:
   repository: CBIIT/gdc-model
   mdf_directory: model-desc
