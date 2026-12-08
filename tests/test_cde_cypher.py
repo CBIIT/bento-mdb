@@ -393,7 +393,7 @@ class TestConvertAnnotationToChangesets:
         assert "MATCH (t:term" in actual[1]
         assert 'origin_id: "12345"' in actual[1]
         assert 'origin_version: "1.0"' in actual[1]
-        assert "toLower(t.origin_name) CONTAINS 'cadsr'" in actual[1]
+        assert "toLower(t.origin_name) = 'cadsr'" in actual[1]
         assert 'SET t.value = "New CDE Name"' in actual[1]
 
     def test_convert_annotation_to_changesets_with_name_and_version_change(

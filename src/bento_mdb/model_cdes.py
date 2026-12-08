@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 import yaml
 
+from bento_mdb.cypher_utils import normalize_identity_text, normalize_optional_version
+
 if TYPE_CHECKING:
     from bento_meta.mdb.mdb import MDB
     from bento_meta.model import Model
@@ -185,6 +187,47 @@ def make_model_cde_spec(model: Model) -> ModelCDESpec:
                     },
                 )
     return cde_spec
+
+
+def reconcile_model_cde_names(model: Model, cadsr_client: CADSRClient) -> None:
+    """Resolve versioned CDE annotation names before generating model Cypher.
+
+    Keep the existing four-part term identity and leave PVs untouched. A failed
+    lookup aborts generation instead of silently creating an outdated-name term.
+    Cache lookups per ID/version and resolve all names before changing the model.
+    """
+    references = {}
+    for entity_type in ("nodes", "edges", "props"):
+        for entity in getattr(model, entity_type).values():
+            if not entity.concept:
+                continue
+            for term in entity.concept.terms.values():
+                if normalize_identity_text(term.origin_name).casefold() != "cadsr":
+                    continue
+                cde_id = normalize_identity_text(term.origin_id)
+                version = normalize_optional_version(term.origin_version)
+                if not cde_id or not version:
+                    continue
+                references.setdefault((cde_id, version), []).append(term)
+
+    names = {}
+    for cde_id, version in references:
+        details = cadsr_client.fetch_cde_details(cde_id, version, logger)
+        name = details.get("CDEFullName")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(
+                f"Cannot resolve caDSR CDE {cde_id} version {version}: missing name",
+            )
+        names[(cde_id, version)] = name
+
+    for key, terms in references.items():
+        for term in terms:
+            if term.value != names[key]:
+                logger.warning(
+                    "Correcting model CDE name for caDSR %s version %s: %r -> %r",
+                    *key, term.value, names[key],
+                )
+                term.value = names[key]
 
 
 def dump_to_yaml(py_object: object, yaml_file: Path) -> None:

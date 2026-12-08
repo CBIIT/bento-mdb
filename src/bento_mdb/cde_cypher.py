@@ -292,8 +292,17 @@ def convert_annotation_to_changesets(
             f"origin_id: {cde_id_literal}, "
             f"origin_version: {cde_version_literal}"
             "}) "
-            "WHERE toLower(t.origin_name) CONTAINS 'cadsr' "
-            f"SET t.value = {escaped_name}"
+            "WHERE toLower(t.origin_name) = 'cadsr' "
+            "WITH collect(t) AS candidates "
+            "FOREACH (t IN CASE WHEN size(candidates) = 1 "
+            "THEN candidates ELSE [] END | "
+            f"SET t.value = {escaped_name}) "
+            "RETURN CASE WHEN size(candidates) > 1 THEN "
+            + cypher_string_literal(
+                f"Skipped ambiguous caDSR CDE rename: {cde_id} version {target_ver}; "
+                "review existing term nodes before retrying",
+            )
+            + " ELSE null END AS warning"
         )
         statements.append(update_term_stmt)  # type: ignore
 
