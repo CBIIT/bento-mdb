@@ -61,3 +61,14 @@ qa_dedupe_valueset:
   origin: CRDC
   code: CRDC0099
   property: qa_dedupe_valueset
+ctep_disease_terms:
+  repository: CBIIT/bento-edps
+  mdf_directory: model-desc
+  package: edps/ctep_disease_terms
+  latest_version: '1'
+  versions:
+  - version: '1'
+    tag: '1'
+  origin: CRDC
+  code: CRDC0010
+  property: ctep_disease_terms
