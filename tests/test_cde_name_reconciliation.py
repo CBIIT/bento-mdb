@@ -266,3 +266,88 @@ def test_pv_values_and_memberships_remain_distinct(neo4j_tx):
         {"handle": "16794608|1", "value": "cM1c"},
         {"handle": "3440331|1", "value": "M1c"},
     ]
+
+
+@pytest.mark.parametrize(
+    'names, expected',
+    [([CURRENT_NAME], 1), ([OLD_NAME, CURRENT_NAME], 1),
+     ([CURRENT_NAME, CURRENT_NAME], 0), ([OLD_NAME], 0), ([], 0)],
+)
+def test_cde_link_requires_one_exact_candidate(neo4j_tx, names, expected):
+    from bento_mdb.cde_cypher import _generate_cadsr_value_set_link_cypher
+
+    tx = neo4j_tx
+    for name in names:
+        tx.run(
+            "CREATE (:term {origin_name:'caDSR', origin_id:'11325685', origin_version:'1', value:$name})",
+            name=name,
+        ).consume()
+    # Other versions and sources must never become candidates.
+    tx.run("CREATE (:term {origin_name:'caDSR', origin_id:'11325685', origin_version:'2', value:$name}), "
+           "(:term {origin_name:'NCIt', origin_id:'11325685', origin_version:'1', value:$name}), "
+           "(:value_set {handle:'11325685|1'})", name=CURRENT_NAME).consume()
+    query = _generate_cadsr_value_set_link_cypher('11325685', '1', CURRENT_NAME)
+    for _ in range(2):
+        result = tx.run(query).single()
+        assert bool(result['warning']) == (expected == 0)
+        assert tx.run("MATCH ()-[r:specifies_value_set]->() RETURN count(r) AS n").single()['n'] == expected
+    assert sorted(r['value'] for r in tx.run(
+        "MATCH (t:term {origin_name:'caDSR',origin_version:'1'}) RETURN t.value AS value"
+    )) == sorted(names)
+
+
+@pytest.mark.parametrize('vs_count', [0, 2])
+def test_cde_link_reports_missing_or_duplicate_value_set(neo4j_tx, vs_count):
+    from bento_mdb.cde_cypher import _generate_cadsr_value_set_link_cypher
+
+    tx = neo4j_tx
+    tx.run(str(create_entity_cypher_stmt(cde_term(CURRENT_NAME))[0])).consume()
+    for _ in range(vs_count):
+        tx.run("CREATE (:value_set {handle:'11325685|1'})").consume()
+    row = tx.run(_generate_cadsr_value_set_link_cypher('11325685', '1', CURRENT_NAME)).single()
+    assert f'value sets={vs_count}' in row['warning']
+    assert tx.run("MATCH ()-[r:specifies_value_set]->() RETURN count(r) AS n").single()['n'] == 0
+
+
+def test_missing_cde_name_returns_warning():
+    from bento_mdb.cde_cypher import _generate_cadsr_value_set_link_cypher
+
+    query = _generate_cadsr_value_set_link_cypher('11325685', '1', None)
+    assert 'missing CDE name' in query
+    assert 'MERGE' not in query
+
+
+def test_single_stale_cde_is_renamed_before_linking(neo4j_tx):
+    tx = neo4j_tx
+    tx.run(str(create_entity_cypher_stmt(cde_term())[0])).consume()
+    annotation = {
+        'annotation': {'attrs': cde_term().get_attr_dict()},
+        'value_set': [],
+        'removed_pvs': [{'value': 'old PV', 'origin_id': '123', 'origin_version': '1'}],
+        'CDEFullName': CURRENT_NAME,
+    }
+    for cs in convert_annotation_to_changesets(annotation, 1):
+        assert not any(row.get('warning') for row in tx.run(cs.change_type.text))
+    assert tx.run(
+        "MATCH (t:term)-[:specifies_value_set]->(v:value_set) RETURN t.value AS value, v.handle AS handle"
+    ).data() == [{'value': CURRENT_NAME, 'handle': '11325685|1'}]
+
+
+def test_runner_logs_skipped_cde_link(neo4j_tx, monkeypatch, tmp_path, caplog):
+    import logging
+    from xml.etree.ElementTree import Element, SubElement, ElementTree
+    from mdb_changelog_runner import ChangelogExecutor
+    from bento_mdb.cde_cypher import _generate_cadsr_value_set_link_cypher
+
+    # Keep even runner metadata and commit inside the rollback-only fixture.
+    monkeypatch.setattr(neo4j_tx, 'commit', lambda: None)
+    root = Element('databaseChangeLog')
+    cs = SubElement(root, 'changeSet', id='link-guard', author='test')
+    SubElement(cs, '{http://www.liquibase.org/xml/ns/dbchangelog-ext}cypher').text = _generate_cadsr_value_set_link_cypher('11325685', '1', CURRENT_NAME)
+    path = tmp_path / 'guard.xml'
+    ElementTree(root).write(path)
+    with caplog.at_level(logging.WARNING):
+        result = ChangelogExecutor(SimpleNamespace(begin_transaction=lambda: neo4j_tx)).execute(path, 'guard.xml')
+    assert len(result.warnings) == 1
+    assert 'MDB_WARNING: Skipped caDSR value-set link' in caplog.text
+    assert 'term candidates=0' in caplog.text

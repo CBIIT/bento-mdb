@@ -133,19 +133,13 @@ def test_create_delete_pv_cypher_escapes_single_quotes() -> None:
     assert "DELETE r, pv" not in actual
 
 def test_generate_cadsr_value_set_link_cypher() -> None:
-    actual = _generate_cadsr_value_set_link_cypher(
-        "6118266",
-        "1.00",
-    )
-    expected = (
-        'MATCH (cde:term {origin_id: "6118266"}) '
-        "WHERE toLower(cde.origin_name) = 'cadsr' "
-        'AND cde.origin_version = "1.00" '
-        'MATCH (vs:value_set {handle: "6118266|1.00"}) '
-        "MERGE (cde)-[:specifies_value_set]->(vs)"
-    )
+    actual = _generate_cadsr_value_set_link_cypher("6118266", "1.00", 'CDE "name"')
+    assert 'AND cde.value = ' in actual
+    assert 'size(candidates) = 1 AND size(value_sets) = 1' in actual
+    assert 'AS warning' in actual
+    assert 'toString(size(candidates))' in actual
 
-    assert_equal(actual, expected)
+
 
 
 class TestConvertAnnotationToChangesets:
