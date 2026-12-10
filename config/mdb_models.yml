@@ -372,9 +372,11 @@ SDM:
   versions:
   - version: 0.0.4
     tag: 0.0.4
-  latest_version: 0.0.4
-  latest_prerelease_commit: 37e7b9365f0b928b7b1fcc86cb3255048a2e668e
-  latest_prerelease_version: 0.0.4
+  - version: 0.0.5
+    tag: 0.0.5
+  latest_version: 0.0.5
+  latest_prerelease_commit: 75ea7f864dd3defe74064692d756c7b2bcfb4c49
+  latest_prerelease_version: 0.0.5
 TEST:
   repository: CBIIT/ctos-test-model
   prerelease_repository: CBIIT/ctos-test-model
