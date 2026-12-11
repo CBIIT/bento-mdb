@@ -150,8 +150,15 @@ def _generate_edp_link_cypher(
 def _generate_cadsr_value_set_link_cypher(
     cde_id: str,
     cde_version: str,
+    cde_name: str | None,
 ) -> str:
-    """Link a caDSR CDE term to its conventionally named value set."""
+    """Link only an unambiguous, fully identified CDE and value set."""
+    if not cde_name:
+        return (
+            "RETURN " + cypher_string_literal(
+                f"Skipped caDSR value-set link: {cde_id} version {cde_version}; missing CDE name"
+            ) + " AS warning"
+        )
     cde_id_literal = cypher_string_literal(cde_id)
     cde_version_literal = cypher_string_literal(cde_version)
     value_set_handle_literal = cypher_string_literal(
@@ -162,8 +169,20 @@ def _generate_cadsr_value_set_link_cypher(
         f"MATCH (cde:term {{origin_id: {cde_id_literal}}}) "
         "WHERE toLower(cde.origin_name) = 'cadsr' "
         f"AND cde.origin_version = {cde_version_literal} "
-        f"MATCH (vs:value_set {{handle: {value_set_handle_literal}}}) "
-        "MERGE (cde)-[:specifies_value_set]->(vs)"
+        f"AND cde.value = {cypher_string_literal(cde_name)} "
+        "WITH collect(cde) AS candidates "
+        f"OPTIONAL MATCH (vs:value_set {{handle: {value_set_handle_literal}}}) "
+        "WITH candidates, collect(vs) AS value_sets "
+        "FOREACH (cde IN CASE WHEN size(candidates) = 1 AND size(value_sets) = 1 "
+        "THEN candidates ELSE [] END | "
+        "FOREACH (vs IN value_sets | MERGE (cde)-[:specifies_value_set]->(vs))) "
+        "RETURN CASE WHEN size(candidates) <> 1 OR size(value_sets) <> 1 THEN "
+        + cypher_string_literal(
+            f"Skipped caDSR value-set link: {cde_id} version {cde_version}; "
+        )
+        + " + 'term candidates=' + toString(size(candidates)) "
+        "+ ', value sets=' + toString(size(value_sets)) "
+        "ELSE null END AS warning"
     )
 
 
@@ -229,14 +248,6 @@ def convert_annotation_to_changesets(
         ),
     )
 
-    if target_ver and (has_new_pvs or has_removed_pvs):
-        statements.append(
-            _generate_cadsr_value_set_link_cypher(
-                cde_id,
-                target_ver,
-            ),
-        )
-
     # Handle removed PVs (delete relationship from the OLD value set)
     removed_pvs = annotation.get("removed_pvs", [])
     if removed_pvs:
@@ -292,8 +303,17 @@ def convert_annotation_to_changesets(
             f"origin_id: {cde_id_literal}, "
             f"origin_version: {cde_version_literal}"
             "}) "
-            "WHERE toLower(t.origin_name) CONTAINS 'cadsr' "
-            f"SET t.value = {escaped_name}"
+            "WHERE toLower(t.origin_name) = 'cadsr' "
+            "WITH collect(t) AS candidates "
+            "FOREACH (t IN CASE WHEN size(candidates) = 1 "
+            "THEN candidates ELSE [] END | "
+            f"SET t.value = {escaped_name}) "
+            "RETURN CASE WHEN size(candidates) > 1 THEN "
+            + cypher_string_literal(
+                f"Skipped ambiguous caDSR CDE rename: {cde_id} version {target_ver}; "
+                "review existing term nodes before retrying",
+            )
+            + " ELSE null END AS warning"
         )
         statements.append(update_term_stmt)  # type: ignore
 
@@ -304,6 +324,17 @@ def convert_annotation_to_changesets(
             cde_id,
             cde_full_name,
         )
+    # Resolve the name first so a single stale CDE can be renamed and linked
+    # within the same changelog. An unchanged name is carried in attrs.value.
+    if target_ver and (has_new_pvs or has_removed_pvs):
+        statements.append(
+            _generate_cadsr_value_set_link_cypher(
+                cde_id,
+                target_ver,
+                cde_full_name or cde_attrs.get("value"),
+            ),
+        )
+
     for pv in tqdm(
         annotation["value_set"],
         desc="PVs",
