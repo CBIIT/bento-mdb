@@ -1,5 +1,6 @@
 """Tests for stable MDB Cypher identities."""
 
+import pytest
 from bento_meta.objects import Concept, Tag, Term, ValueSet
 
 from bento_mdb.cypher_utils import (
@@ -52,8 +53,8 @@ def test_normalize_optional_version_removes_nullish_values() -> None:
 
 
 def test_nullish_words_remain_real_term_values() -> None:
-    none_term = make_term(value="None")
-    null_term = make_term(value="null")
+    none_term = make_term(value="None", origin_name="CTDC")
+    null_term = make_term(value="null", origin_name="CTDC")
 
     assert get_term_identity(none_term)[3] == "None"
     assert get_term_identity(null_term)[3] == "null"
@@ -68,9 +69,47 @@ def test_versions_are_not_numerically_normalized() -> None:
         "1.00",
     )
 
+
+def test_versioned_cadsr_identity_ignores_value() -> None:
+    old_name = make_term(value="Old Name")
+    current_name = make_term(value="Current Name")
+
+    assert get_term_identity(old_name) == get_term_identity(current_name)
+
+
+@pytest.mark.parametrize(
+    ("origin_id", "origin_version"),
+    [("", "1.00"), ("123", None)],
+)
+def test_incomplete_cadsr_identity_keeps_value(
+    origin_id: str,
+    origin_version: str | None,
+) -> None:
+    old_name = make_term(
+        value="Old Name",
+        origin_id=origin_id,
+        origin_version=origin_version,
+    )
+    current_name = make_term(
+        value="Current Name",
+        origin_id=origin_id,
+        origin_version=origin_version,
+    )
+
+    assert get_term_identity(old_name) != get_term_identity(current_name)
+
+
+def test_non_cadsr_identity_keeps_value() -> None:
+    old_name = make_term(value="Old Name", origin_name="CTDC")
+    current_name = make_term(value="Current Name", origin_name="CTDC")
+
+    assert get_term_identity(old_name) != get_term_identity(current_name)
+
+
 def test_term_merge_excludes_generated_metadata() -> None:
     term = make_term(
         value="Yes",
+        origin_name="CTDC",
         nanoid="new-id",
         definition="New definition",
     )
@@ -230,3 +269,27 @@ def test_term_definition_remains_mutable_metadata() -> None:
     text = str(statement)
 
     assert 'SET n0.origin_definition = "Updated definition"' in text
+
+
+def test_model_cadsr_value_is_only_set_when_created() -> None:
+    term = make_term(value="Model Name")
+
+    statement, _ = create_entity_cypher_stmt(term)
+    text = str(statement)
+    merge_text, set_text = text.split("ON CREATE SET", maxsplit=1)
+
+    assert "value" not in merge_text
+    assert 'n0.value = "Model Name"' in set_text
+
+
+def test_authoritative_cadsr_value_can_be_refreshed() -> None:
+    term = make_term(value="Authoritative Name")
+
+    statement, _ = create_entity_cypher_stmt(
+        term,
+        refresh_authoritative_value=True,
+    )
+    text = str(statement)
+
+    assert "value" not in text.split(" SET ", maxsplit=1)[0]
+    assert 'SET n0.value = "Authoritative Name"' in text

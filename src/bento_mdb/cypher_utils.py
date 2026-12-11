@@ -58,16 +58,39 @@ def hash_identity(value: object) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def get_term_identity(term: Entity) -> tuple[str, str, str, str]:
-    """Return the semantic identity of an ordinary MDB term."""
+def is_versioned_cadsr_term(term: Entity) -> bool:
+    """Return whether caDSR owns this term's complete source identity."""
     return (
-        normalize_identity_text(getattr(term, "origin_name", None)),
-        normalize_identity_text(getattr(term, "origin_id", None)),
-        normalize_optional_version(
-            getattr(term, "origin_version", None),
-        ),
-        normalize_identity_text(getattr(term, "value", None)),
+        normalize_identity_text(
+            getattr(term, "origin_name", None),
+        ).casefold()
+        == "cadsr"
+        and bool(normalize_identity_text(getattr(term, "origin_id", None)))
+        and bool(
+            normalize_optional_version(
+                getattr(term, "origin_version", None),
+            ),
+        )
     )
+
+
+def get_term_identity(term: Entity) -> tuple[str, ...]:
+    """Return the semantic identity of an ordinary MDB term."""
+    origin_name = normalize_identity_text(
+        getattr(term, "origin_name", None),
+    )
+    origin_id = normalize_identity_text(
+        getattr(term, "origin_id", None),
+    )
+    origin_version = normalize_optional_version(
+        getattr(term, "origin_version", None),
+    )
+    value = normalize_identity_text(getattr(term, "value", None))
+
+    if is_versioned_cadsr_term(term):
+        return origin_name.casefold(), origin_id, origin_version
+
+    return origin_name, origin_id, origin_version, value
 
 
 def get_term_identity_props(term: Entity) -> dict[str, str]:
@@ -77,13 +100,22 @@ def get_term_identity_props(term: Entity) -> dict[str, str]:
     Empty optional properties are omitted so an incoming empty value matches
     legacy nodes where that property is absent.
     """
-    origin_name, origin_id, origin_version, value = get_term_identity(term)
+    origin_name = normalize_identity_text(
+        getattr(term, "origin_name", None),
+    )
+    origin_id = normalize_identity_text(
+        getattr(term, "origin_id", None),
+    )
+    origin_version = normalize_optional_version(
+        getattr(term, "origin_version", None),
+    )
+    value = normalize_identity_text(getattr(term, "value", None))
 
     if not value:
         msg = "Cannot generate stable term identity without a term value."
         raise ValueError(msg)
 
-    props = {"value": value}
+    props = {} if is_versioned_cadsr_term(term) else {"value": value}
 
     if origin_name:
         props["origin_name"] = origin_name
@@ -540,7 +572,9 @@ class When(Clause):
 
 
 def create_entity_cypher_stmt(
-entity: Entity,
+    entity: Entity,
+    *,
+    refresh_authoritative_value: bool = False,
 ) -> tuple[Statement, Statement]:
     """
     Generate Cypher for an MDB entity.
@@ -570,6 +604,13 @@ entity: Entity,
             "nanoid",
             "_commit",
         }
+
+        if (
+            isinstance(entity, Term)
+            and is_versioned_cadsr_term(entity)
+            and not refresh_authoritative_value
+        ):
+            on_create_keys.add("value")
 
         on_create_attrs = {
             key: attrs.pop(key)
