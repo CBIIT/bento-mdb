@@ -19,6 +19,11 @@ from bento_mdb.cypher_utils import (
     deprecate_old_model_nodes_cypher_stmt,
     get_concept_identity_hash,
     get_term_set_hash,
+    get_value_set_composition_recipe,
+    get_value_set_union_operands,
+    set_value_set_composition_recipe_cypher,
+    union_edp_value_set_cypher,
+    validate_edp_value_set_operand_cypher,
 )
 
 if TYPE_CHECKING:
@@ -365,9 +370,93 @@ class ModelToChangelogConverter:
         ):
             value_set._commit = self._commit  # noqa: SLF001
 
+    def process_composed_value_set(
+        self,
+        entity: Entity,
+        composition,
+    ) -> None:
+        """Materialize a composed value set for a model property."""
+        operands = get_value_set_union_operands(composition)
+        recipe = get_value_set_composition_recipe(operands)
+        target_value_set = entity.value_set
+
+        self.set_value_set_commit(target_value_set)
+        if not target_value_set.nanoid:
+            target_value_set.nanoid = make_nanoid()
+
+        # Validate all referenced EDPs before creating the target.
+        for operand in operands:
+            for edp_term in operand.edp_terms.values():
+                self.add_statement(
+                    "add_ents",
+                    Statement(
+                        validate_edp_value_set_operand_cypher(
+                            edp_term,
+                        ),
+                    ),
+                    Statement("empty"),
+                )
+
+        self.generate_cypher_to_add_entity(target_value_set)
+        self.generate_cypher_to_add_relationship(
+            entity,
+            "has_value_set",
+            target_value_set,
+        )
+        self.process_tags(target_value_set)
+        self.process_origin(target_value_set)
+
+        target_match = (
+            "MATCH (target_vs:value_set {nanoid: "
+            f"{_cypher_string_literal(target_value_set.nanoid)})"
+        )
+        self.add_statement(
+            "add_ents",
+            Statement(
+                set_value_set_composition_recipe_cypher(
+                    target_match,
+                    recipe,
+                ),
+            ),
+            Statement("empty"),
+        )
+
+        for operand in operands:
+            for term in operand.terms.values():
+                self.generate_cypher_to_add_entity(term)
+                self.generate_cypher_to_add_relationship(
+                    target_value_set,
+                    "has_term",
+                    term,
+                )
+                self.process_tags(term)
+                self.process_origin(term)
+                self.process_concept(term)
+
+            for edp_term in operand.edp_terms.values():
+                self.add_statement(
+                    "add_rels",
+                    Statement(
+                        union_edp_value_set_cypher(
+                            target_match,
+                            edp_term,
+                        ),
+                    ),
+                    Statement("empty"),
+                )
+
     def process_value_set(self, entity: Entity) -> None:
         """Generate cypher statements to merge an entity's value_set attribute."""
         if not entity.value_set:
+            return
+
+        composition = getattr(
+            entity.value_set,
+            "composition",
+            None,
+        )
+        if composition is not None:
+            self.process_composed_value_set(entity, composition)
             return
 
         if get_edp_enum_term(entity):

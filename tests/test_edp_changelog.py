@@ -4,6 +4,12 @@ from pathlib import Path
 
 import pytest
 import yaml
+from bento_meta.cmp_objects import (
+    CompositionOp,
+    VSComposition,
+    VSCompositionStep,
+)
+from bento_meta.objects import Term, ValueSet
 
 from scripts.make_edp_changelog import (
     _edp_definitions_from_files,
@@ -182,6 +188,61 @@ class TestGenerateEdpChangesets:
 
         ids = [int(cs.id) for cs in changesets]
         assert ids == list(range(5, 5 + len(changesets)))
+
+    def test_generates_composed_edp_value_set(self) -> None:
+        """Composed EDPs reuse normal EDP value-set ownership."""
+        prop_handle, prop = _edp_definitions_from_files(
+            [TEST_EDP_PROPS],
+            [TEST_EDP_TERMS],
+        )[0]
+
+        source_edp = Term(
+            {
+                "handle": "source_edp",
+                "value": "Source EDP",
+                "origin_name": "CRDC",
+                "origin_id": "CRDC0002",
+                "origin_version": "1",
+            },
+        )
+        source_operand = ValueSet()
+        source_operand.edp_terms[source_edp.handle] = source_edp
+
+        explicit_term = Term(
+            {"handle": "other", "value": "Other"},
+        )
+        explicit_operand = ValueSet()
+        explicit_operand.terms[explicit_term.handle] = explicit_term
+
+        prop.value_set = ValueSet()
+        prop.value_set.composition = VSComposition(
+            steps=[
+                VSCompositionStep(
+                    operator=CompositionOp.UNION,
+                    value_set=source_operand,
+                ),
+                VSCompositionStep(
+                    operator=CompositionOp.UNION,
+                    value_set=explicit_operand,
+                ),
+            ],
+        )
+
+        changesets = _generate_edp_changesets(
+            prop_handle,
+            prop,
+            TEST_AUTHOR,
+            TEST_COMMIT,
+            1,
+        )
+        statements = [cs.change_type.text for cs in changesets]
+        text = " ".join(statements)
+
+        assert "specifies_value_set" in text
+        assert "target_vs.composition" in text
+        assert 'origin_id: "CRDC0002"' in text
+        assert "MERGE (target_vs)-[:has_term]->(pv)" in text
+        assert "Other" in text
 
 
 
