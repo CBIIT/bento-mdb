@@ -13,10 +13,10 @@ OBIB:
   repository: CBIIT/bento-edps
   mdf_directory: model-desc
   package: edps/obib_terms_valueset
-  latest_version: '1'
+  latest_version: '2'
   versions:
-  - version: '1'
-    tag: '1'
+  - version: '2'
+    tag: '2'
   origin: CRDC
   code: CRDC0002
   property: obib_terms_valueset
