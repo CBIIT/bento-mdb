@@ -13,6 +13,8 @@ from pathlib import Path
 import click
 from bento_mdf.mdf import MDF
 
+from bento_mdb.clients import CADSRClient
+from bento_mdb.model_cdes import reconcile_model_cde_names
 from bento_mdb.model_cypher import ModelToChangelogConverter
 
 logger = logging.getLogger(__name__)
@@ -98,6 +100,8 @@ def main(  # noqa: PLR0913
         msg = "Error getting model from MDF"
         raise RuntimeError(msg)
     logger.info("Model MDF loaded successfully")
+
+    reconcile_model_cde_names(mdf.model, CADSRClient())
 
     converter = ModelToChangelogConverter(
         model=mdf.model,
