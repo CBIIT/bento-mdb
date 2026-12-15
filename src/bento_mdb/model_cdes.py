@@ -193,7 +193,7 @@ def reconcile_model_cde_names(model: Model, cadsr_client: CADSRClient) -> None:
     """Resolve versioned CDE annotation names before generating model Cypher.
 
     Keep the existing four-part term identity and leave PVs untouched. A failed
-    lookup aborts generation instead of silently creating an outdated-name term.
+    lookup aborts generation. Skip non-numeric IDs with a warning.
     Cache lookups per ID/version and resolve all names before changing the model.
     """
     references = {}
@@ -207,6 +207,12 @@ def reconcile_model_cde_names(model: Model, cadsr_client: CADSRClient) -> None:
                 cde_id = normalize_identity_text(term.origin_id)
                 version = normalize_optional_version(term.origin_version)
                 if not cde_id or not version:
+                    continue
+                if not re.fullmatch(r"\d+", cde_id):
+                    logger.warning(
+                        "Invalid CDE ID: %s; skipping caDSR name reconciliation",
+                        cde_id,
+                    )
                     continue
                 references.setdefault((cde_id, version), []).append(term)
 

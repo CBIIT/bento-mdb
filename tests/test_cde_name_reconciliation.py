@@ -128,6 +128,23 @@ def test_each_version_is_queried_separately():
     ]
 
 
+@pytest.mark.parametrize("invalid_id", ["TBD", "C12345", "123.45"])
+def test_non_numeric_ids_are_logged_and_preserved(invalid_id, caplog):
+    placeholder = cde_term(origin_id=invalid_id)
+    valid = cde_term()
+    client = client_with_name()
+
+    reconcile_model_cde_names(annotated_model(placeholder, valid), client)
+
+    assert placeholder.value == OLD_NAME
+    assert placeholder.origin_id == invalid_id
+    assert placeholder.origin_version == "1"
+    assert valid.value == CURRENT_NAME
+    client.fetch_cde_details.assert_called_once()
+    assert client.fetch_cde_details.call_args.args[:2] == ("11325685", "1")
+    assert f"Invalid CDE ID: {invalid_id}" in caplog.text
+
+
 @pytest.mark.parametrize(
     "failure", [requests.Timeout("offline"), {}, {"CDEFullName": ""}]
 )
