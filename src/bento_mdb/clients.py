@@ -257,7 +257,9 @@ class CADSRClient:
                 url,
             )
             return {"permissible_values": [], "by_reference_urls": []}
-        except requests.HTTPError:
+        except requests.HTTPError as exc:
+            if exc.response is not None and exc.response.status_code in (401, 403):
+                raise
             run_logger.exception(
                 "HTTP error fetching value set for CDE %sv%s for entity %s",
                 cde_id,

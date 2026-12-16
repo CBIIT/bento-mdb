@@ -3,6 +3,7 @@
 from unittest.mock import Mock, call, patch
 
 import pytest
+import requests
 from prefect.blocks.system import Secret
 
 from bento_mdb.clients import CADSRClient
@@ -36,3 +37,13 @@ def test_missing_block_prevents_unauthenticated_request(secret_load):
         with pytest.raises(ValueError, match="Block not found"):
             CADSRClient().fetch_cde_details("123")
     get.assert_not_called()
+
+
+@pytest.mark.parametrize("status_code", [401, 403])
+def test_valueset_auth_failure_propagates(secret_load, status_code):
+    response = requests.Response()
+    response.status_code = status_code
+    with patch("bento_mdb.clients.requests.get", return_value=response):
+        with pytest.raises(requests.HTTPError) as error:
+            CADSRClient().fetch_cde_valueset_info("123", "1")
+    assert error.value.response.status_code == status_code
