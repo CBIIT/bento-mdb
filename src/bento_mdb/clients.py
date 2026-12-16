@@ -7,6 +7,7 @@ import datetime
 import io
 import logging
 from prefect import get_run_logger
+from prefect.blocks.system import Secret
 import os
 import re
 import subprocess
@@ -80,6 +81,16 @@ class CADSRClient:
 
     def __init__(self) -> None:
         """Initialize client."""
+        self._auth = None
+
+    def _get_auth(self) -> tuple[str, str]:
+        """Load caDSR credentials once per client from Prefect."""
+        if self._auth is None:
+            self._auth = (
+                Secret.load("cadsr-username").value.get_secret_value(),
+                Secret.load("cadsr-password").value.get_secret_value(),
+            )
+        return self._auth
 
     def get_valueset_from_json(
         self,
@@ -227,7 +238,7 @@ class CADSRClient:
 
         try:
             run_logger.info("Fetching CDE value set from caDSR: %s", cde_id_ver_str)
-            response = requests.get(url, timeout=DEFAULT_TIMEOUT, headers=headers)
+            response = requests.get(url, timeout=DEFAULT_TIMEOUT, headers=headers, auth=self._get_auth())
             response.raise_for_status()
             json_response = response.json()
             if not isinstance(json_response, dict):
@@ -299,7 +310,7 @@ class CADSRClient:
         headers = {"accept": "application/json"}
         
         run_logger.info("Fetching CDE details from caDSR: %s", url)
-        response = requests.get(url, timeout=DEFAULT_TIMEOUT, headers=headers)
+        response = requests.get(url, timeout=DEFAULT_TIMEOUT, headers=headers, auth=self._get_auth())
         response.raise_for_status()
         
         data = response.json()

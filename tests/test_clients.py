@@ -59,7 +59,7 @@ def fake_requests_get(monkeypatch):
         status_code=200,
         raise_json_error=False,
     ):
-        def fake_get(url, timeout=5, headers=None):
+        def fake_get(url, timeout=5, headers=None, auth=None):
             return FakeResponse(
                 json_data,
                 text_data,
@@ -69,6 +69,7 @@ def fake_requests_get(monkeypatch):
             )
 
         monkeypatch.setattr(requests, "get", fake_get)
+        monkeypatch.setattr(CADSRClient, "_get_auth", lambda self: ("test-user", "test-password"))
 
     return _set_fake_get
 
