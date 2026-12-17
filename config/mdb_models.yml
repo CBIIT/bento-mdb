@@ -267,9 +267,11 @@ CTDC:
     tag: 4.7.0
   - version: 4.8.0
     tag: 4.8.0
-  latest_version: 4.8.0
-  latest_prerelease_commit: a7b567e4d2321482b3dd6e35832aa8c35d2fd1f1
-  latest_prerelease_version: 4.9.0
+  - version: 4.10.0
+    tag: 4.10.0
+  latest_version: 4.10.0
+  latest_prerelease_commit: 704f43cdbd859e93dcd88ae34358c31405dce437
+  latest_prerelease_version: 5.0.0
 GDC:
   repository: CBIIT/gdc-model
   mdf_directory: model-desc
@@ -369,10 +371,14 @@ SDM:
   - crdc-submission-model-properties.yml
   - crdc-submission-model-terms.yml
   in_data_hub: true
-  versions: []
-  latest_version: null
-  latest_prerelease_commit: 022c834accd31bdaf705716c64f6d6332e012c2a
-  latest_prerelease_version: 0.0.3
+  versions:
+  - version: 0.0.4
+    tag: 0.0.4
+  - version: 0.0.5
+    tag: 0.0.5
+  latest_version: 0.0.5
+  latest_prerelease_commit: 75ea7f864dd3defe74064692d756c7b2bcfb4c49
+  latest_prerelease_version: 0.0.5
 TEST:
   repository: CBIIT/ctos-test-model
   prerelease_repository: CBIIT/ctos-test-model
