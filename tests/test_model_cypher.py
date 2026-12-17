@@ -2,9 +2,15 @@
 
 from pathlib import Path
 
+from bento_meta.cmp_objects import (
+    CompositionOp,
+    VSComposition,
+    VSCompositionStep,
+)
+
 from bento_mdf.mdf import MDF, MDFReader
 from bento_meta.model import Model
-from bento_meta.objects import Node, Property, Tag, ValueSet
+from bento_meta.objects import Node, Property, Tag, Term, ValueSet
 
 from bento_mdb.model_cypher import ModelToChangelogConverter
 from tests.test_utils import assert_equal, remove_nanoids_from_str
@@ -389,6 +395,64 @@ class TestMakeModelChangelog:
         converter.set_value_set_commit(value_set)
 
         assert value_set._commit == "original-commit"  # noqa: SLF001
+
+    def test_processes_model_value_set_composition(self) -> None:
+        """Model compositions create and populate a property value set."""
+        source_edp = Term(
+            {
+                "handle": "source_edp",
+                "value": "Source EDP",
+                "origin_name": "CRDC",
+                "origin_id": "CRDC0001",
+                "origin_version": "1",
+            },
+        )
+        source_operand = ValueSet()
+        source_operand.edp_terms[source_edp.handle] = source_edp
+
+        explicit_term = Term({"handle": "other", "value": "Other"})
+        explicit_operand = ValueSet()
+        explicit_operand.terms[explicit_term.handle] = explicit_term
+
+        prop = Property(
+            {
+                "handle": "combined",
+                "model": "TEST",
+                "value_domain": "value_set",
+            },
+        )
+        prop.value_set = ValueSet()
+        prop.value_set.composition = VSComposition(
+            steps=[
+                VSCompositionStep(
+                    operator=CompositionOp.UNION,
+                    value_set=source_operand,
+                ),
+                VSCompositionStep(
+                    operator=CompositionOp.UNION,
+                    value_set=explicit_operand,
+                ),
+            ],
+        )
+
+        converter = ModelToChangelogConverter(
+            model=Model(handle="TEST"),
+            add_rollback=False,
+        )
+        converter.process_value_set(prop)
+
+        statements = [
+            str(statement)
+            for group in converter.cypher_stmts.values()
+            for statement in group["statements"]
+        ]
+        text = " ".join(statements)
+
+        assert ":has_value_set" in text
+        assert "target_vs.composition" in text
+        assert 'origin_id: "CRDC0001"' in text
+        assert "MERGE (target_vs)-[:has_term]->(pv)" in text
+        assert "Other" in text
 
     def test_mapping_source_tag_is_merged_onto_concept(self) -> None:
         concept_hash = "concept-hash"

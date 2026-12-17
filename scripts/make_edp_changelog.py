@@ -12,9 +12,13 @@ from liquichange.changelog import Changelog, Changeset, CypherChange
 from bento_mdb.cypher_utils import (
     DEFAULT_AUTHOR,
     DEFAULT_COMMIT,
+    get_value_set_composition_recipe,
+    get_value_set_union_operands,
     normalize_identity_text,
     normalize_optional_version,
-
+    set_value_set_composition_recipe_cypher,
+    union_edp_value_set_cypher,
+    validate_edp_value_set_operand_cypher,
 )
 import yaml
 from bento_mdf import MDF
@@ -184,6 +188,24 @@ def _generate_edp_changesets(
         )
         raise ValueError(msg)
 
+    composition = getattr(
+        getattr(prop, "value_set", None),
+        "composition",
+        None,
+    )
+    operands = (
+        get_value_set_union_operands(composition)
+        if composition is not None
+        else []
+    )
+
+    source_edps = []
+    pv_terms = list(prop.terms.values())
+
+    for operand in operands:
+        source_edps.extend(operand.edp_terms.values())
+        pv_terms.extend(operand.terms.values())
+
     handle = (
         _to_snake_case(value)
         if value
@@ -198,6 +220,20 @@ def _generate_edp_changesets(
         f"origin_id: '{_escape(origin_id)}', "
         f"origin_version: '{_escape(origin_version)}'"
     )
+
+    for source_edp in source_edps:
+        changesets.append(
+            Changeset(
+                id=str(cs_id),
+                author=author,
+                change_type=CypherChange(
+                    text=validate_edp_value_set_operand_cypher(
+                        source_edp,
+                    ),
+                ),
+            ),
+        )
+        cs_id += 1
 
     edp_term_stmt = (
         f"MERGE (edp:term {{{edp_match}}}) "
@@ -243,7 +279,31 @@ def _generate_edp_changesets(
     )
     cs_id += 1
 
-    for pv_term_obj in prop.terms.values():
+    target_value_set_match = (
+        f"MATCH (target_edp:term {{{edp_match}}})"
+        "-[:specifies_value_set]->(target_candidate:value_set) "
+        "WITH target_candidate "
+        "ORDER BY id(target_candidate) "
+        "WITH head(collect(target_candidate)) AS target_vs"
+    )
+
+    if operands:
+        recipe = get_value_set_composition_recipe(operands)
+        changesets.append(
+            Changeset(
+                id=str(cs_id),
+                author=author,
+                change_type=CypherChange(
+                    text=set_value_set_composition_recipe_cypher(
+                        target_value_set_match,
+                        recipe,
+                    ),
+                ),
+            ),
+        )
+        cs_id += 1
+
+    for pv_term_obj in pv_terms:
         pv = _term_attrs(pv_term_obj)
 
         pv_origin = pv["origin_name"]
@@ -312,6 +372,21 @@ def _generate_edp_changesets(
                 id=str(cs_id),
                 author=author,
                 change_type=CypherChange(text=link_stmt),
+            ),
+        )
+        cs_id += 1
+
+    for source_edp in source_edps:
+        changesets.append(
+            Changeset(
+                id=str(cs_id),
+                author=author,
+                change_type=CypherChange(
+                    text=union_edp_value_set_cypher(
+                        target_value_set_match,
+                        source_edp,
+                    ),
+                ),
             ),
         )
         cs_id += 1
