@@ -199,6 +199,13 @@ def _generate_edp_changesets(
         else []
     )
 
+    source_edps = []
+    pv_terms = list(prop.terms.values())
+
+    for operand in operands:
+        source_edps.extend(operand.edp_terms.values())
+        pv_terms.extend(operand.terms.values())
+
     handle = (
         _to_snake_case(value)
         if value
@@ -214,20 +221,19 @@ def _generate_edp_changesets(
         f"origin_version: '{_escape(origin_version)}'"
     )
 
-    for operand in operands:
-        for source_edp in operand.edp_terms.values():
-            changesets.append(
-                Changeset(
-                    id=str(cs_id),
-                    author=author,
-                    change_type=CypherChange(
-                        text=validate_edp_value_set_operand_cypher(
-                            source_edp,
-                        ),
+    for source_edp in source_edps:
+        changesets.append(
+            Changeset(
+                id=str(cs_id),
+                author=author,
+                change_type=CypherChange(
+                    text=validate_edp_value_set_operand_cypher(
+                        source_edp,
                     ),
                 ),
-            )
-            cs_id += 1
+            ),
+        )
+        cs_id += 1
 
     edp_term_stmt = (
         f"MERGE (edp:term {{{edp_match}}}) "
@@ -296,10 +302,6 @@ def _generate_edp_changesets(
             ),
         )
         cs_id += 1
-
-    pv_terms = list(prop.terms.values())
-    for operand in operands:
-        pv_terms.extend(operand.terms.values())
 
     for pv_term_obj in pv_terms:
         pv = _term_attrs(pv_term_obj)
@@ -374,21 +376,20 @@ def _generate_edp_changesets(
         )
         cs_id += 1
 
-    for operand in operands:
-        for source_edp in operand.edp_terms.values():
-            changesets.append(
-                Changeset(
-                    id=str(cs_id),
-                    author=author,
-                    change_type=CypherChange(
-                        text=union_edp_value_set_cypher(
-                            target_value_set_match,
-                            source_edp,
-                        ),
+    for source_edp in source_edps:
+        changesets.append(
+            Changeset(
+                id=str(cs_id),
+                author=author,
+                change_type=CypherChange(
+                    text=union_edp_value_set_cypher(
+                        target_value_set_match,
+                        source_edp,
                     ),
                 ),
-            )
-            cs_id += 1
+            ),
+        )
+        cs_id += 1
 
     return changesets
 
