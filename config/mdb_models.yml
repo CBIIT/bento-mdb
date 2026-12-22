@@ -270,7 +270,7 @@ CTDC:
   - version: 4.10.0
     tag: 4.10.0
   latest_version: 4.10.0
-  latest_prerelease_commit: aba913abdc96571fff3d928e1a18eb3ec671bc34
+  latest_prerelease_commit: 62c0cdea1c687cbfeb35a1a42082ee1d3f850417
   latest_prerelease_version: 5.0.0
 GDC:
   repository: CBIIT/gdc-model
