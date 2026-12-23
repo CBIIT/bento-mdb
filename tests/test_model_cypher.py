@@ -31,6 +31,17 @@ _COMMIT = "_COMMIT_123"
 class TestMakeModelChangelog:
     """Tests for model changelog generation script."""
 
+    def test_full_name_is_metadata_not_identity(self) -> None:
+        model = Model(handle="PSDC", version="1.0")
+        converter = ModelToChangelogConverter(
+            model=model, full_name='Population "Sciences" Data Commons',
+        )
+        changelog = converter.convert_model_to_changelog(author=AUTHOR)
+        query = changelog.subelements[0].change_type.text
+        assert "name:'PSDC'" in query and "version:'1.0'" in query
+        assert '.full_name = "Population \\"Sciences\\" Data Commons"' in query
+        assert "full_name" not in str(converter.cypher_stmts["add_ents"]["rollbacks"][0])
+
     def test_make_model_changelog_length(self) -> None:
         """Test for length of changelog generated from model MDF."""
         mdf = MDF(TEST_MODEL_MDF, handle=MODEL_HDL, _commit=_COMMIT, raise_error=True)

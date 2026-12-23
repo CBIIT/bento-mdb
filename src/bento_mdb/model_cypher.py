@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import TYPE_CHECKING
 
@@ -11,11 +12,13 @@ from bento_meta.objects import Concept, Tag
 from bento_meta.objects import Model as ModelEnt
 
 from liquichange.changelog import Changelog, Changeset, CypherChange, Rollback
+from minicypher.clauses import Create, DetachDelete, Match
 
 from bento_mdb.cypher_utils import (
     Statement,
     create_entity_cypher_stmt,
     create_relationship_cypher_stmt,
+    cypherize_entity,
     deprecate_old_model_nodes_cypher_stmt,
     get_concept_identity_hash,
     get_term_set_hash,
@@ -95,11 +98,13 @@ class ModelToChangelogConverter:
         add_rollback: bool = True,
         terms_only: bool = False,
         _commit: str | None = None,
+        full_name: str | None = None,
     ) -> None:
         """Initialize converter and structures to hold cypher stmts & added entities."""
         self.add_rollback = add_rollback
         self.terms_only = terms_only
         self._commit = _commit
+        self.full_name = full_name.strip() if full_name else None
         self.value_sets_by_term_key = {}
         self.model = model
         self.cypher_stmts: dict[str, dict[str, list[Statement]]] = {
@@ -476,7 +481,20 @@ class ModelToChangelogConverter:
                 str(model_ent.handle),
             )
             self.add_statement("add_ents", stmt, rollback)
-        self.generate_cypher_to_add_entity(model_ent)
+        if self.full_name is None:
+            self.generate_cypher_to_add_entity(model_ent)
+        else:
+            # bento-meta Model has no full_name attribute. Set display metadata
+            # on the created node without adding it to model identity.
+            node = cypherize_entity(model_ent)
+            variable = node.plain_var().pattern().strip("()")
+            self.add_statement(
+                "add_ents",
+                Statement(f"{Create(node)} SET {variable}.full_name = "
+                          f"{json.dumps(self.full_name, ensure_ascii=False)}"),
+                Statement(Match(node), DetachDelete(node.plain_var())),
+            )
+            self.added_entities.append(model_ent)
         if model_ent.version is not None:
             add_version_to_model_ents(self.model)
 
