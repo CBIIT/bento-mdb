@@ -14,7 +14,7 @@ import click
 from bento_mdf.mdf import MDF
 
 from bento_mdb.clients import CADSRClient
-from bento_mdb.model_cdes import reconcile_model_cde_names
+from bento_mdb.model_cdes import load_model_specs_from_yaml, reconcile_model_cde_names
 from bento_mdb.model_cypher import ModelToChangelogConverter
 
 logger = logging.getLogger(__name__)
@@ -94,6 +94,7 @@ def main(  # noqa: PLR0913
 ) -> None:
     """Get liquibase changelog from mdf files for a model."""
     logger.info("Script started")
+    specs = load_model_specs_from_yaml(Path("config/mdb_models.yml"))
 
     mdf = MDF(*mdf_files, handle=model_handle, _commit=_commit, raise_error=True)
     if not mdf.model:
@@ -107,6 +108,7 @@ def main(  # noqa: PLR0913
         model=mdf.model,
         add_rollback=add_rollback,
         _commit=_commit,
+        full_name=specs.get(model_handle, {}).get("full_name"),
     )
     changelog = converter.convert_model_to_changelog(
         author,

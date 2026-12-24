@@ -1,4 +1,5 @@
 C3DC:
+  full_name: Childhood Cancer Clinical Data Commons
   repository: CBIIT/c3dc-model
   mdf_directory: model-desc
   mdf_files:
@@ -43,6 +44,7 @@ C3DC:
   latest_prerelease_commit: null
   latest_prerelease_version: null
 CCDI:
+  full_name: Childhood Cancer Data Initiative
   repository: CBIIT/ccdi-model
   mdf_directory: model-desc
   mdf_files:
@@ -66,6 +68,7 @@ CCDI:
   latest_prerelease_commit: 03eca65df2bf626db499b4c1aae7d2d0ee1d58d2
   latest_prerelease_version: 3.1.0
 CCDI-DCC:
+  full_name: Childhood Cancer Data Initiative Data Coordinating Center
   repository: CBIIT/ccdi-dcc-model
   mdf_directory: model-desc
   mdf_files:
@@ -89,6 +92,7 @@ CCDI-DCC:
   latest_prerelease_commit: null
   latest_prerelease_version: null
 CDS:
+  full_name: Cancer Data Service
   repository: CBIIT/cds-model
   mdf_directory: model-desc
   mdf_files:
@@ -162,6 +166,7 @@ CDS:
   latest_prerelease_commit: dec7dfc05ed9794c17e0b60f89e11c1c72b87aa3
   latest_prerelease_version: 13.0.1
 CTDC:
+  full_name: Clinical and Translational Data Commons
   repository: CBIIT/ctdc-model
   mdf_directory: model-desc
   mdf_files:
@@ -275,6 +280,7 @@ CTDC:
   latest_prerelease_commit: 17af2013b236790d7ebad20d940f7c4338461d54
   latest_prerelease_version: 5.0.0
 GDC:
+  full_name: Genomic Data Commons
   repository: CBIIT/gdc-model
   mdf_directory: model-desc
   mdf_files:
@@ -288,6 +294,7 @@ GDC:
   latest_prerelease_commit: null
   latest_prerelease_version: null
 HTAN:
+  full_name: Human Tumor Atlas Network
   repository: CBIIT/htan-model
   mdf_directory: model-desc
   mdf_files:
@@ -301,6 +308,7 @@ HTAN:
   latest_prerelease_commit: null
   latest_prerelease_version: null
 ICDC:
+  full_name: Integrated Canine Data Commons
   repository: CBIIT/icdc-model-tool
   mdf_directory: model-desc
   mdf_files:
@@ -327,6 +335,7 @@ ICDC:
   latest_prerelease_commit: 330571d9d9095cb3bedec1d12767f03b1a63442a
   latest_prerelease_version: 2.1.0
 PDC:
+  full_name: Proteomic Data Commons
   repository: CBIIT/pdc-model
   mdf_directory: model-desc
   mdf_files:
@@ -340,6 +349,7 @@ PDC:
   latest_prerelease_commit: null
   latest_prerelease_version: null
 mCODE:
+  full_name: minimal Common Oncology Data Elements
   repository: CBIIT/mcode-model
   mdf_directory: model-desc
   mdf_files:
@@ -353,6 +363,7 @@ mCODE:
   latest_prerelease_commit: null
   latest_prerelease_version: null
 PSDC:
+  full_name: Population Sciences Data Commons
   repository: CBIIT/popsci-model
   mdf_directory: model-desc
   mdf_files:
@@ -366,6 +377,7 @@ PSDC:
   latest_prerelease_commit: bfa8cadfc32057c611deb9b7a16f8c411cd354c8
   latest_prerelease_version: 2.0.0
 SDM:
+  full_name: CRDC Submission Model
   repository: CBIIT/crdc-submission-model
   mdf_directory: model-desc
   mdf_files:
@@ -382,6 +394,7 @@ SDM:
   latest_prerelease_commit: 75ea7f864dd3defe74064692d756c7b2bcfb4c49
   latest_prerelease_version: 0.0.5
 TEST:
+  full_name: CTOS Test Data Model
   repository: CBIIT/ctos-test-model
   prerelease_repository: CBIIT/ctos-test-model
   mdf_directory: model-desc
