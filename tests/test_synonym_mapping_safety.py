@@ -3,6 +3,7 @@ import copy
 from types import SimpleNamespace
 
 import pytest
+import requests
 
 from bento_mdb import cde_cypher
 from bento_mdb.clients import CADSRClient, NCItClient
@@ -174,6 +175,35 @@ def test_pipeline_reuses_all_source_pvs_once(monkeypatch, new_pvs):
     # No caDSR annotation is returned for unchanged PVs, but synonyms still update.
     assert len(result["annotations"]) == (2 if new_pvs else 1)
     assert {pv["value"] for pv in result["annotations"][-1]["value_set"]} == {"Male", "Female", "Cousin"}
+
+
+@pytest.mark.parametrize("timeout", [requests.Timeout, requests.exceptions.ReadTimeout])
+def test_pipeline_skips_synonyms_when_details_time_out(monkeypatch, timeout):
+    import logging
+    from bento_mdb.flows import update_terms as pipeline
+
+    source = prepare()
+    monkeypatch.setattr(CADSRClient, "fetch_cde_valueset",
+                        lambda *a, **kw: copy.deepcopy(source))
+    def fetch_details(self, cde_id, **kwargs):
+        if cde_id == "2690165":
+            raise timeout("Details timed out")
+        return {}
+    monkeypatch.setattr(CADSRClient, "fetch_cde_details", fetch_details)
+    monkeypatch.setattr(NCItClient, "__init__", lambda self: setattr(self, "ncim_mapping", mapping()))
+    monkeypatch.setattr(NCItClient, "check_ncit_for_updated_mappings", lambda *a, **kw: True)
+    monkeypatch.setattr(pipeline, "get_run_logger", lambda: logging.getLogger(__name__))
+    original = NCItClient.check_synonyms_against_mdb
+    def check(self, cdes, source_pvs_by_cde):
+        assert set(source_pvs_by_cde) == {("2690166", "2")}
+        return original(self, cdes, source_pvs_by_cde)
+    monkeypatch.setattr(NCItClient, "check_synonyms_against_mdb", check)
+    cdes = [dict(CDECode=code, CDEVersion="2", CDEFullName="Relationship",
+                 CDEOrigin="caDSR", permissibleValues=copy.deepcopy(source[:1]))
+            for code in ("2690165", "2690166")]
+    result = pipeline.update_mdb_cdes_from_term_sources.fn(cdes)
+    assert len(result["annotations"]) == 2
+    assert {a["annotation"]["attrs"]["origin_id"] for a in result["annotations"]} == {"2690166"}
 
 
 @pytest.mark.parametrize("other_version", [False, True])

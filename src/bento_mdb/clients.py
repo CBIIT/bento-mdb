@@ -509,6 +509,8 @@ class CADSRClient:
                     cde_spec.get("CDEVersion"),
                     str(e),
                 )
+                if source_pvs_by_cde is not None:
+                    source_pvs_by_cde.pop(key, None)
                 continue
 
             if cadsr_cde_details and cadsr_cde_details.get("CDEWorkflowStatus") in (
