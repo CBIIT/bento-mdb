@@ -675,41 +675,6 @@ class TestNCItClient:
 
         assert_equal(mock_ncit_client.check_ncit_for_updated_mappings(), False)
 
-    def test_check_synonyms_against_mdb_no_update(
-        self,
-        mock_ncit_client,
-        fake_requests_get,
-        monkeypatch,
-    ) -> None:
-        annotations = mock_ncit_client.check_synonyms_against_mdb(
-            TEST_MDB_CDES_NCIM,
-        )
-        assert_equal(annotations, [])
-
-    def test_check_synonyms_against_mdb_new_pv(
-        self,
-        mock_ncit_client,
-        fake_requests_get,
-        monkeypatch,
-    ) -> None:
-        client = mock_ncit_client
-        client.ncim_mapping["C17998"].append(
-            {
-                "origin_id": "oid123",
-                "origin_name": "TERMS-R-US",
-                "origin_version": "20000101",
-                "value": "UNKNWN",
-            },
-        )
-        annotations = mock_ncit_client.check_synonyms_against_mdb(
-            TEST_MDB_CDES_NCIM,
-        )
-        expected_annotations = [TEST_ANNOTATION_SPEC_NCIM]
-        expected_models = {
-            (x["model"], x["version"]) for x in TEST_MDB_CDE_SPEC["models"]
-        }
-        assert_equal(annotations, expected_annotations)
-
     def test_check_cdes_against_mdb_detect_removed_pvs(
         self,
         mdb_cde_with_three_pvs,

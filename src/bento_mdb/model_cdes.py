@@ -329,6 +329,7 @@ def add_ncit_synonyms_to_model_cde_spec(
                     pv["value"],
                     ncit_concept_codes,
                 )
+                continue
             for code in ncit_concept_codes:
                 if not code or code not in ncit_client.ncim_mapping:
                     continue

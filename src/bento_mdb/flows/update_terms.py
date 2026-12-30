@@ -61,7 +61,10 @@ def update_mdb_cdes_from_term_sources(
 
     logger.info("Checking caDSR for new PVs...")
     cadsr_client = CADSRClient()
-    cadsr_annotations = cadsr_client.check_cdes_against_mdb(mdb_cdes)
+    source_pvs_by_cde = {}
+    cadsr_annotations = cadsr_client.check_cdes_against_mdb(
+        mdb_cdes, source_pvs_by_cde=source_pvs_by_cde,
+    )
     update_cde_spec["annotations"].extend(cadsr_annotations)
 
     logger.info("Getting NCIt synonyms for new PVs...")
@@ -71,7 +74,7 @@ def update_mdb_cdes_from_term_sources(
     if ncit_client.check_ncit_for_updated_mappings(force_update=True):
         logger.info("Checking NCIt for new PV synonyms...")
         ncit_annotations = ncit_client.check_synonyms_against_mdb(
-            mdb_cdes,
+            mdb_cdes, source_pvs_by_cde,
         )
         update_cde_spec["annotations"].extend(ncit_annotations)
     return update_cde_spec
