@@ -192,9 +192,10 @@ class TestGenerateCypherToLinkTermSynonyms:
         assert 'key: "mapping_source"' in actual
         assert 'value: "NCIt"' in actual
 
-        # Either term may locate the existing source-specific concept.
+        # Only a group that already contains both terms may be reused.
         assert "(left)-[:represents]->(candidate)" in actual
         assert "(right)-[:represents]->(candidate)" in actual
+        assert "AND (right)-[:represents]->(candidate)" in actual
 
         # If found, both terms reuse it.
         assert "MERGE (left)-[:represents]->(existing)" in actual
