@@ -679,7 +679,7 @@ def generate_cypher_to_link_term_synonyms(
     mapping_source: str,
     _commit: str | None = DEFAULT_COMMIT,
 ) -> Statement:
-    """Reuse or create one source-specific concept for two synonymous terms."""
+    """Reuse a shared concept, or create a pair without expanding old groups."""
     if not isinstance(entity_1, Term) or not isinstance(entity_2, Term):
         msg = "Synonym linking requires two Term entities."
         raise TypeError(msg)
@@ -714,7 +714,7 @@ def generate_cypher_to_link_term_synonyms(
           }})
         WHERE
           (left)-[:represents]->(candidate)
-          OR (right)-[:represents]->(candidate)
+          AND (right)-[:represents]->(candidate)
 
         WITH left, right, candidate
         ORDER BY id(candidate)

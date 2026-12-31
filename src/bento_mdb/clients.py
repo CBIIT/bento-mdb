@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import datetime
 import io
@@ -134,7 +135,6 @@ class CADSRClient:
                 for concept in vm_concepts:
                     if concept.get("evsSource") != "NCI_CONCEPT_CODE":
                         continue
-                    pv_dict["ncit_concept_codes"].append(concept["conceptCode"])
                     if len(vm_concepts) > 1:
                         msg = "Multiple NCIt concepts found for PV %s: %sv%s"
                         run_logger.warning(
@@ -143,7 +143,10 @@ class CADSRClient:
                             pv["ValueMeaning"]["publicId"],
                             pv["ValueMeaning"]["version"],
                         )
-                        continue  # TODO: break out of concepts loop?
+                        continue
+                    if "::" in str(concept["conceptCode"]):
+                        continue
+                    pv_dict["ncit_concept_codes"].append(concept["conceptCode"])
                     pv_dict["synonyms"].append(
                         {
                             "value": concept["longName"],
@@ -405,6 +408,8 @@ class CADSRClient:
     def check_cdes_against_mdb(
         self,
         mdb_cdes: list[MDBCDESpec],
+        *,
+        source_pvs_by_cde: dict[tuple[str, str], list[PermissibleValue | None]] | None = None,
     ) -> list[AnnotationSpec]:
         """For MDB CDEs with PVs, check caDSR for new PVs and field changes."""
         run_logger = get_logger()
@@ -440,6 +445,10 @@ class CADSRClient:
                     cde_spec.get("CDEVersion"),
                 )
                 continue
+            # Preserve all source PVs before filtering or enriching annotations.
+            if source_pvs_by_cde is not None:
+                key = (str(cde_spec["CDECode"]), str(cde_spec.get("CDEVersion") or ""))
+                source_pvs_by_cde[key] = copy.deepcopy(cadsr_pvs)
             annotation_spec: AnnotationSpec = {
                 "entity": {},
                 "annotation": {
@@ -500,6 +509,8 @@ class CADSRClient:
                     cde_spec.get("CDEVersion"),
                     str(e),
                 )
+                if source_pvs_by_cde is not None:
+                    source_pvs_by_cde.pop(key, None)
                 continue
 
             if cadsr_cde_details and cadsr_cde_details.get("CDEWorkflowStatus") in (
@@ -639,6 +650,7 @@ class NCItClient:
     def check_synonyms_against_mdb(
         self,
         mdb_cdes: list[MDBCDESpec],
+        source_pvs_by_cde: dict[tuple[str, str], list[PermissibleValue | None]],
     ) -> list[AnnotationSpec]:
         """For MDB CDEs with PVs, check NCIt for new PV synonyms."""
         result = []
@@ -656,15 +668,22 @@ class NCItClient:
                 },
                 "value_set": [],
             }
-            for pv in cde_spec["permissibleValues"]:
-                mdb_synonyms = pv.get("synonyms", [])
+            version = cde_spec.get("CDEVersion")
+            if not version:
+                continue  # Do not substitute the latest caDSR version.
+            key = (str(cde_spec["CDECode"]), str(version))
+            source_pvs = copy.deepcopy(source_pvs_by_cde.get(key, []))
+            stored = {_pv_composite_key(p): p for p in cde_spec["permissibleValues"]}
+            for pv in source_pvs:
+                if not pv:
+                    continue
+                mdb_synonyms = stored.get(_pv_composite_key(pv), {}).get("synonyms", [])
                 logger.debug(mdb_synonyms)
                 mdb_synonyms_frozen = {frozenset(syn.items()) for syn in mdb_synonyms}
-                pv_ncit_codes = [
-                    syn.get("origin_id")
-                    for syn in mdb_synonyms
-                    if syn.get("origin_name") in ["NCIt", "NCIm"]
-                ]
+                # Only caDSR's single source concept may seed enrichment.
+                pv_ncit_codes = pv["ncit_concept_codes"]
+                if len(pv_ncit_codes) != 1:
+                    continue
                 update_annotation = False
                 synonyms_to_add = []
                 for code in pv_ncit_codes:
